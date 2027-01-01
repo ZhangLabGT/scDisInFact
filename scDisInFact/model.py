@@ -735,6 +735,10 @@ class scdisinfact(nn.Module):
         # process the current condition labels
         curr_conds = []
         for idx, condition_key in enumerate(condition_keys):
+            cond_names = self.data_dict["matching_dict"]["cond_names"][idx]
+            unseen = set(np.unique(meta_cells[condition_key].values.squeeze())) - set(cond_names)
+            if unseen:
+                raise ValueError(f"meta_cells['{condition_key}'] contains labels not seen in training: {sorted(unseen, key = str)}")
             curr_cond = np.zeros(meta_cells.shape[0])
             for condition_id, condition in enumerate(self.data_dict["matching_dict"]["cond_names"][idx]):
                 curr_cond[meta_cells[condition_key].values.squeeze() == condition] = condition_id
@@ -742,10 +746,15 @@ class scdisinfact(nn.Module):
         
         # process the predict condition label
         if predict_conds is not None:
+            # copy, so that the list passed by the caller is not modified
+            predict_conds = list(predict_conds)
             for idx, condition in enumerate(predict_conds):
                 predict_conds[idx] = np.array([np.where(self.data_dict["matching_dict"]["cond_names"][idx] == predict_conds[idx])[0][0]] * curr_conds[idx].shape[0])
 
         # process the batch labels
+        unseen = set(np.unique(meta_cells[batch_key].values.squeeze())) - set(self.data_dict["matching_dict"]["batch_name"])
+        if unseen:
+            raise ValueError(f"meta_cells['{batch_key}'] contains labels not seen in training: {sorted(unseen, key = str)}")
         curr_batch = torch.zeros(meta_cells.shape[0])
         for batch_id, batch in enumerate(self.data_dict["matching_dict"]["batch_name"]):
             curr_batch[meta_cells[batch_key].values.squeeze() == batch] = batch_id
